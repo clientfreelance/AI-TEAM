@@ -9,12 +9,14 @@ you connect accounts, pass their connection tests and switch to production.
 
 ## Quick start
 
+With Docker installed (Linux or macOS):
+
 ```bash
-cp .env.example .env            # set POSTGRES_PASSWORD, FOUNDER_EMAIL, FOUNDER_PASSWORD (12+ chars), ANTHROPIC_API_KEY
-docker compose build
-docker compose run --rm --no-deps api python -m diona.cli keys   # paste both lines into .env
-docker compose up -d
+./setup.sh
 ```
+
+It asks for your email, a password and your Anthropic API key, generates the other secrets and starts
+everything. The containers restart on their own after a reboot (Docker must start at boot).
 
 Open http://localhost:3000 and sign in. See [deployment](docs/DEPLOYMENT.md) for a cloud server and for
 connecting accounts, and [architecture](docs/ARCHITECTURE.md) for how it works and what is not built.

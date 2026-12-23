@@ -23,7 +23,8 @@ workforce budgets, and refusal to repeat an identical call that failed twice.
 
 ## Outbound safety
 
-Agents cannot call a provider's write API. They create an **action**, which goes through rule checks, then
+Agents cannot call a provider's write API. They create an **action**, which goes through rule checks, a
+GUARDIAN AI review (when a model is configured; if it gives no clear verdict, a person decides), then
 approval (or your standing authorisation), then the executor, which re-checks the emergency stop, daily limit,
 suppression list, approved content hash and platform messaging rules.
 

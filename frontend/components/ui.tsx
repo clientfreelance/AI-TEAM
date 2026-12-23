@@ -15,7 +15,7 @@ const TONES: Record<string, string> = {
 const TONE_OF: Record<string, string> = {
   done: "green", succeeded: "green", verified: "green", published: "green", booked: "green", approved: "green",
   failed: "red", unknown: "red", qa_blocked: "red", error: "red", dead: "red", do_not_contact: "red",
-  awaiting_approval: "amber", human_queue: "amber", blocked: "amber", configured: "amber", running: "amber", warn: "amber",
+  awaiting_approval: "amber", in_review: "amber", human_queue: "amber", blocked: "amber", configured: "amber", running: "amber", warn: "amber",
 };
 
 export const Badge = ({ value }: { value: string }) => (

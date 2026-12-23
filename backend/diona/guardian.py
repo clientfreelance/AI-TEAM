@@ -45,7 +45,7 @@ def review(db: Session, action_type: str, payload: dict, action_id: int | None =
         recent = db.query(Action).filter(
             Action.type == action_type, Action.created_at > now() - timedelta(days=30),
             Action.sandbox.is_(False),
-            Action.status.in_(["approved", "executing", "succeeded", "unknown", "awaiting_approval"]))
+            Action.status.in_(["approved", "executing", "succeeded", "unknown", "awaiting_approval", "in_review"]))
         for other in recent:
             if other.id != action_id and other.payload.get("body", "").strip() == body.strip() and len(body) > 80:
                 problems.append("identical message already used (no mass messaging)")

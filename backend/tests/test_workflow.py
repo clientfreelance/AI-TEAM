@@ -6,7 +6,8 @@ import pytest
 from diona import actions, crm, inbound, queue, runtime_settings, webfetch
 from diona.db import now, session_scope
 from diona.integrations import store
-from diona.models import (Action, Appointment, Asset, Content, Incident, Job, Lead, Message, Task, TaskStep)
+from diona.models import (Action, Appointment, Asset, Content, Incident, Integration, Job, Lead, Message, Task,
+                          TaskStep)
 from diona.orchestrator import followup, sentinel, tick
 from diona.tasks import create_task
 from diona.worker import drain
@@ -316,6 +317,38 @@ def test_scheduler_is_idempotent(model):
     tick(at)
     tick(at)
     assert len([t for t in every(Task) if t.agent == "SCOUT"]) == 1
+
+
+def auto_email():
+    with session_scope() as db:
+        runtime_settings.put(db, "policy", {"send_email": {"mode": "auto", "daily_limit": 5}})
+    propose_email()
+
+
+@pytest.mark.parametrize("verdict,status", [(True, "succeeded"), (False, "qa_blocked"), (None, "awaiting_approval")])
+def test_ai_review_gates_automatic_sending(model, verdict, status):
+    turns = [] if verdict is None else [[("verdict", {"passed": verdict, "notes": "because"})]]
+    model({"GUARDIAN": turns})
+    auto_email()
+    assert one(Action).status == "in_review"
+    drain()
+    assert one(Action).status == status
+    assert len([t for t in every(Task) if t.title.startswith("Correct")]) == (verdict is False)
+
+
+def test_expired_x_token_is_refreshed_and_kept(http, monkeypatch):
+    from diona.config import get_settings
+    from diona.security import decrypt
+    monkeypatch.setattr(get_settings(), "x_client_id", "id")
+    seen = http(lambda r: httpx.Response(200, json={"access_token": "new", "refresh_token": "r2", "expires_in": 7200}))
+    with session_scope() as db:
+        store.save(db, "x", {"access_token": "old", "refresh_token": "r1", "expires_at": 0}, "test")
+    for _ in range(2):
+        with session_scope() as db:
+            assert store.adapter(db, "x", require_verified=False).creds["access_token"] == "new"
+    assert len(seen) == 1
+    with session_scope() as db:
+        assert decrypt(db.get(Integration, "x").secret)["refresh_token"] == "r2"
 
 
 def test_ssrf_is_refused(monkeypatch):

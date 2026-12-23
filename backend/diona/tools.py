@@ -236,7 +236,7 @@ def propose_outreach(ctx, lead_id, subject, body, step=0):
                              key=f"send_email:lead{lead.id}:step{step}",
                              payload={"lead_id": lead.id, "subject": subject, "body": body, "step": step,
                                       "cold": True, "followup": step > 0})
-    if action.status in ("awaiting_approval", "approved"):
+    if action.status in ("in_review", "awaiting_approval", "approved"):
         crm.advance(ctx.db, lead, "outreach_prepared", ctx.agent)
     return _result(action)
 
@@ -388,7 +388,7 @@ def propose_publish(ctx, content_id, scheduled_at=None):
     action = actions.propose(ctx.db, type_="publish_post", channel=c.platform, agent=ctx.agent,
                              task_id=ctx.task.id, key=f"publish:content{c.id}:{c.platform}", not_before=when,
                              payload={"content_id": c.id, "caption": c.caption, "hook": c.hook})
-    if action.status in ("awaiting_approval", "approved"):
+    if action.status in ("in_review", "awaiting_approval", "approved"):
         c.status, c.scheduled_at = "scheduled", when
     return _result(action)
 

@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from . import crm, guardian, media, queue, runtime_settings
+from . import crm, guardian, llm, media, queue, runtime_settings
 from .config import get_settings
 from .db import now, session_scope
 from .events import incident, log
@@ -71,6 +71,8 @@ def propose(db: Session, *, type_: str, channel: str, payload: dict, agent: str,
             return previous
     elif human:
         status, notes = "human_queue", human
+    elif type_ != "send_report" and llm.available():
+        status, notes = "in_review", ""  # GUARDIAN reads it before approval or sending
     else:
         status, notes = ("approved" if policy["mode"] == "auto" else "awaiting_approval"), ""
     action = Action(type=type_, channel=channel, payload=payload, payload_hash=digest(payload), agent=agent,
@@ -81,11 +83,13 @@ def propose(db: Session, *, type_: str, channel: str, payload: dict, agent: str,
     log(db, agent, "action", f"{type_} via {channel}: {status}" + (f" ({notes})" if notes else ""),
         level="warn" if status == "qa_blocked" else "info", action_id=action.id)
     if status == "approved":
-        _schedule(db, action)
+        schedule(db, action)
+    elif status == "in_review":
+        queue.enqueue(db, "review_action", {"action_id": action.id}, key=f"review:{action.id}", priority=85)
     return action
 
 
-def _schedule(db: Session, action: Action):
+def schedule(db: Session, action: Action):
     queue.enqueue(db, "execute_action", {"action_id": action.id}, key=f"exec:{action.id}", priority=80,
                   run_at=action.not_before, max_attempts=4)
 
@@ -98,7 +102,7 @@ def decide(db: Session, action: Action, approve: bool, user: str, payload_hash: 
     action.decided_by = user
     if approve:
         action.status = "approved"
-        _schedule(db, action)
+        schedule(db, action)
     else:
         action.status, action.notes = "rejected", reason
         if reason:
@@ -261,6 +265,10 @@ def _after_success(db: Session, action: Action):
 
 def recover_stuck(db: Session) -> int:
     """Actions left 'executing' by a dead worker have an unknown outcome."""
+    for job in db.query(Job).filter_by(kind="review_action", status="dead"):
+        action = db.get(Action, job.payload["action_id"])
+        if action and action.status == "in_review":
+            action.status, action.notes = "awaiting_approval", "AI review failed; check carefully"
     for job in db.query(Job).filter_by(kind="execute_action", status="dead"):
         action = db.get(Action, job.payload["action_id"])
         if action and action.status == "approved":  # retries exhausted and definitely never sent

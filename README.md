@@ -33,7 +33,7 @@ connecting accounts, and [architecture](docs/ARCHITECTURE.md) for how it works a
 | INSIGHT | Growth analytics | 20:30 |
 | NEXUS | Chief Growth Officer | 21:00 |
 | ECHO | Customer enquiries | on each incoming message |
-| GUARDIAN | Quality review | on demand; rule checks run on every outbound action |
+| GUARDIAN | Quality review | rule checks and an AI review on every outbound action |
 | VAULT | Budgets | on demand; budget limits are enforced in code |
 | SENTINEL | Reliability | on demand; health checks run every 5 minutes without a model |
 

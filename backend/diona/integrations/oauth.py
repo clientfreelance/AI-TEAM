@@ -3,6 +3,7 @@ import base64
 import hashlib
 import hmac
 import secrets
+import time
 from urllib.parse import urlencode
 
 from ..config import get_settings
@@ -75,4 +76,18 @@ def exchange(code: str, state: str) -> tuple[str, dict]:
     else:
         data["client_secret"] = secret
     tokens = call("POST", token_url, data=data, **kwargs).json()
-    return provider, {k: tokens[k] for k in ("access_token", "refresh_token") if k in tokens}
+    return provider, _tokens(vendor, tokens)
+
+
+def _tokens(vendor: str, response: dict) -> dict:
+    out = {k: response[k] for k in ("access_token", "refresh_token") if k in response}
+    if vendor == "x" and "expires_in" in response:  # Google adapters refresh on every use instead
+        out["expires_at"] = time.time() + int(response["expires_in"])
+    return out
+
+
+def refresh(provider: str, refresh_token: str) -> dict:
+    vendor = FLOWS[provider][0]
+    client_id, secret, _, token_url = _app(vendor)
+    data = {"grant_type": "refresh_token", "refresh_token": refresh_token, "client_id": client_id}
+    return _tokens(vendor, call("POST", token_url, data=data, auth=(client_id, secret)).json())

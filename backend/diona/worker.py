@@ -5,7 +5,7 @@ import signal
 import socket
 import threading
 
-from . import actions, queue, runtime, telemetry
+from . import actions, queue, review, runtime, telemetry
 from .db import session_scope
 from .orchestrator import SYSTEM_JOBS, register_agents
 
@@ -15,6 +15,8 @@ logger = logging.getLogger("diona.worker")
 def _dispatch(kind: str, payload: dict, attempt: int):
     if kind == "agent_task":
         runtime.run_task(payload["task_id"], attempt)
+    elif kind == "review_action":
+        review.run(payload["action_id"])
     elif kind == "execute_action":
         actions.execute(payload["action_id"])
     else:

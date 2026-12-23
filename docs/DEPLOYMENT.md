@@ -31,7 +31,7 @@ Set the redirect URI in every OAuth app to `<PUBLIC_BASE_URL>/api/oauth/callback
 | Instagram, Facebook | `META_APP_ID/SECRET`, `META_VERIFY_TOKEN` | Page access token and account id | Needs Meta app review. Use a long-lived Page token |
 | WhatsApp | `META_APP_SECRET` | Token and phone number id | Free-form replies only inside 24 hours |
 | LinkedIn | `LINKEDIN_CLIENT_ID/SECRET` | OAuth, then organisation id | Needs Community Management API access |
-| X | `X_CLIENT_ID/SECRET` | Connect with OAuth | Posting limits depend on your plan. Tokens expire in about 2 hours and are not refreshed yet |
+| X | `X_CLIENT_ID/SECRET` | Connect with OAuth | Posting limits depend on your plan. Expiring tokens are refreshed automatically |
 | Images, voice | `OPENAI_IMAGE_MODEL`, `OPENAI_TTS_MODEL`, or `FAL_API_KEY` and `FAL_IMAGE_MODEL` | — | Optional |
 | Media hosting | `S3_*` and AWS credentials | — | Optional; otherwise signed links from this server (needs a public URL) |
 

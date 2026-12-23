@@ -1,0 +1,56 @@
+x-backend: &backend
+  build: ./backend
+  env_file: .env
+  environment:
+    DATABASE_URL: postgresql+psycopg://diona:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/diona
+    DATA_DIR: /data
+  volumes: [media:/data]
+  restart: unless-stopped
+  depends_on:
+    migrate: {condition: service_completed_successfully}
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: diona
+      POSTGRES_DB: diona
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U diona"]
+      interval: 5s
+      retries: 20
+
+  migrate:
+    <<: *backend
+    restart: "no"
+    command: sh -c "alembic upgrade head && python -m diona.cli init"
+    depends_on:
+      db: {condition: service_healthy}
+
+  api:
+    <<: *backend
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 15s
+
+  worker:
+    <<: *backend
+    command: python -m diona.worker
+    stop_grace_period: 60s
+
+  scheduler:
+    <<: *backend
+    command: python -m diona.orchestrator
+
+  web:
+    build: ./frontend
+    ports: ["127.0.0.1:3000:3000"]  # put an HTTPS reverse proxy in front
+    restart: unless-stopped
+    depends_on: [api]
+
+volumes:
+  pgdata:
+  media:
